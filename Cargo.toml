@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2024"
 description = "Chess.com en appli native pour Linux : WebKitGTK au lieu de Chromium, et la partie en cours dans le statut Discord"
 license = "MIT"
+authors = ["atheon006 <271720845+atheon006@users.noreply.github.com>"]
+repository = "https://github.com/atheon006/roque"
+homepage = "https://github.com/atheon006/roque"
+readme = "README.md"
 
 [dependencies]
 gtk = "0.19"
@@ -19,3 +23,40 @@ wry = "0.58"
 lto = true
 codegen-units = 1
 strip = true
+
+# Paquet Debian / Ubuntu : cargo deb --no-build
+[package.metadata.deb]
+section = "games"
+priority = "optional"
+depends = "$auto"
+extended-description = """\
+Roque ouvre Chess.com dans une fenêtre native écrite en Rust, avec le moteur \
+WebKitGTK du système, sans Chromium ni Electron. Bloqueur de publicités \
+intégré, et la partie en cours dans le statut Discord."""
+assets = [
+  ["target/release/roque", "usr/bin/", "755"],
+  ["assets/io.github.atheon006.Roque.desktop", "usr/share/applications/", "644"],
+  ["assets/io.github.atheon006.Roque.metainfo.xml", "usr/share/metainfo/", "644"],
+  ["assets/roque.svg", "usr/share/icons/hicolor/scalable/apps/io.github.atheon006.Roque.svg", "644"],
+  ["README.md", "usr/share/doc/roque/", "644"],
+]
+
+# Paquet Fedora / openSUSE : cargo generate-rpm
+[package.metadata.generate-rpm]
+summary = "Client natif de Chess.com pour Linux"
+auto-req = "no"
+assets = [
+  { source = "target/release/roque", dest = "/usr/bin/roque", mode = "755" },
+  { source = "assets/io.github.atheon006.Roque.desktop", dest = "/usr/share/applications/io.github.atheon006.Roque.desktop", mode = "644" },
+  { source = "assets/io.github.atheon006.Roque.metainfo.xml", dest = "/usr/share/metainfo/io.github.atheon006.Roque.metainfo.xml", mode = "644" },
+  { source = "assets/roque.svg", dest = "/usr/share/icons/hicolor/scalable/apps/io.github.atheon006.Roque.svg", mode = "644" },
+  { source = "README.md", dest = "/usr/share/doc/roque/README.md", mode = "644", doc = true },
+  { source = "LICENSE", dest = "/usr/share/licenses/roque/LICENSE", mode = "644", doc = true },
+]
+
+# Par nom de bibliothèque plutôt que de paquet : Fedora et openSUSE
+# ne nomment pas leurs paquets WebKitGTK de la même façon.
+[package.metadata.generate-rpm.requires]
+"libwebkit2gtk-4.1.so.0()(64bit)" = "*"
+"libjavascriptcoregtk-4.1.so.0()(64bit)" = "*"
+"libgtk-3.so.0()(64bit)" = "*"
