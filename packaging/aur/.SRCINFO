@@ -1,0 +1,25 @@
+pkgbase = roque-git
+	pkgdesc = Client natif de Chess.com pour Linux : Rust + WebKitGTK, sans Chromium, avec le statut Discord
+	pkgver = r7.01c6e67
+	pkgrel = 1
+	url = https://github.com/atheon006/roque
+	arch = x86_64
+	arch = aarch64
+	license = MIT
+	makedepends = cargo
+	makedepends = git
+	depends = webkit2gtk-4.1
+	depends = gtk3
+	depends = glib2
+	depends = cairo
+	depends = gdk-pixbuf2
+	depends = libsoup3
+	depends = dbus
+	depends = gcc-libs
+	depends = glibc
+	provides = roque
+	conflicts = roque
+	source = git+https://github.com/atheon006/roque.git
+	sha256sums = SKIP
+
+pkgname = roque-git
