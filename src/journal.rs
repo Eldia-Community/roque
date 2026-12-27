@@ -4,7 +4,7 @@
 //! Discord a répondu (connexion, statut accepté ou refusé, et pourquoi).
 
 use std::{
-    fs::{self, File},
+    fs::{self, File, OpenOptions},
     io::Write,
     sync::{Mutex, OnceLock},
     time::Instant,
@@ -20,7 +20,11 @@ pub fn ouvrir() {
         if let Some(parent) = chemin.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        File::create(chemin).ok().map(Mutex::new)
+        // En ajout : si la session précédente finit de se fermer, ses dernières lignes
+        // arrivent à la fin du fichier au lieu d'y laisser un trou.
+        let fichier = OpenOptions::new().create(true).append(true).open(chemin).ok()?;
+        let _ = fichier.set_len(0);
+        Some(Mutex::new(fichier))
     });
 }
 

@@ -22,7 +22,7 @@ use tao::{
     dpi::LogicalSize,
     event::{Event, StartCause, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder},
-    platform::unix::{EventLoopBuilderExtUnix, WindowExtUnix},
+    platform::unix::{EventLoopBuilderExtUnix, EventLoopWindowTargetExtUnix, WindowExtUnix},
     window::{Fullscreen, WindowBuilder},
 };
 use webkit2gtk::{ContextMenuExt, SettingsExt, WebContextExt, WebViewExt};
@@ -54,9 +54,7 @@ enum Evenement {
 }
 
 fn main() -> wry::Result<()> {
-    journal::ouvrir();
     let mut config = config::charger();
-    journal!("Roque {} · statut Discord {}", env!("CARGO_PKG_VERSION"), if config.discord { "activé" } else { "désactivé" });
     let depart = env::args().nth(1).filter(|url| interne(url)).unwrap_or_else(|| config.accueil.clone());
     let debogage = env::var_os("ROQUE_DEBUG").is_some();
     // GTK ouvre la fenêtre avant de la rattacher à l'application : c'est ce nom que voit Wayland.
@@ -66,6 +64,18 @@ fn main() -> wry::Result<()> {
     // Relancer l'appli ramène simplement la fenêtre ouverte devant (instance unique).
     boucle.with_app_id(APP_ID);
     let boucle = boucle.build();
+    // Roque est déjà ouverte : elle ramène sa fenêtre devant. Rien d'autre à faire ici,
+    // ni page à charger ni journal à toucher.
+    let application = boucle.gtk_app();
+    if application.is_remote() {
+        application.activate();
+        if let Some(bus) = application.dbus_connection() {
+            let _ = bus.flush_sync(None::<&gtk::gio::Cancellable>);
+        }
+        return Ok(());
+    }
+    journal::ouvrir();
+    journal!("Roque {} · statut Discord {}", env!("CARGO_PKG_VERSION"), if config.discord { "activé" } else { "désactivé" });
 
     let fenetre = WindowBuilder::new()
         .with_title("Chess.com")
