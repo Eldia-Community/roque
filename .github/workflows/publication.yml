@@ -1,0 +1,73 @@
+name: Publication
+
+# Pousser un tag vX.Y.Z publie la version : compilation, paquets testés sur quatre
+# distributions, Flatpak, puis une page de version GitHub avec les fichiers et leurs sommes.
+# Lancé à la main (essai à blanc), il fait tout sauf la page de version : les fichiers
+# restent en artefact pour les vérifier.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compilation:
+    uses: ./.github/workflows/compilation.yml
+
+  flatpak:
+    uses: ./.github/workflows/flatpak.yml
+
+  publication:
+    name: Version ${{ github.ref_name }}
+    needs: [compilation, flatpak]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ startsWith(github.ref, 'refs/tags/') }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version de Cargo.toml, présente dans la fiche AppStream
+        run: |
+          version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if [ "$TAG" = true ] && [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Le tag est $GITHUB_REF_NAME mais Cargo.toml annonce $version"; exit 1
+          fi
+          if ! grep -q "<release version=\"$version\"" assets/io.github.atheon006.Roque.metainfo.xml; then
+            echo "La version $version manque dans la fiche AppStream"; exit 1
+          fi
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: sorties
+          merge-multiple: true
+
+      - name: Fichiers et sommes SHA-256
+        run: |
+          mkdir publies
+          cp sorties/*.tar.gz sorties/debian/*.deb sorties/generate-rpm/*.rpm publies/
+          cp sorties/roque.flatpak "publies/roque-$VERSION-x86_64.flatpak"
+          cd publies
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Page de version GitHub
+        if: env.TAG == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" publies/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Roque $GITHUB_REF_NAME" \
+            --generate-notes
+
+      - name: Essai à blanc, fichiers en artefact
+        if: env.TAG != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: publication-essai
+          path: publies/
