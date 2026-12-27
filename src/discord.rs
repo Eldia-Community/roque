@@ -1,8 +1,10 @@
 //! Statut Discord (Rich Presence) par le socket local de Discord, sans bibliothèque.
 //!
-//! Discord, Vesktop (avec arRPC) et leurs versions Flatpak ou Snap ouvrent un socket
-//! `discord-ipc-N`. Chaque trame : code (u32), longueur (u32), puis du JSON.
+//! Discord, Vesktop et leurs versions Flatpak ou Snap ouvrent un socket `discord-ipc-N`.
+//! Chaque trame : code (u32), longueur (u32), puis du JSON. Chaque réponse de Discord
+//! (accepté, refusé et pourquoi) part dans le journal et dans la fenêtre de réglages.
 
+use crate::journal::journal;
 use serde_json::{Value, json};
 use std::{
     env,
@@ -19,6 +21,25 @@ const ECART: Duration = Duration::from_secs(4);
 /// Discord fermé : on retente de temps en temps, sans insister.
 const REESSAI: Duration = Duration::from_secs(15);
 
+/// Où en est le statut, tel que Discord l'a dit.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Etat {
+    /// Statut Discord coupé dans les réglages.
+    Desactive,
+    /// En attente de la première page, ou de Discord.
+    Recherche,
+    /// Ni Discord ni Vesktop n'est ouvert sur ce PC.
+    Absent,
+    /// Connecté, sans statut affiché.
+    Connecte,
+    /// Discord a accepté le statut.
+    Affiche,
+    /// Discord a refusé le statut complet, puis accepté le même sans images ni bouton.
+    Simplifie(String),
+    /// Discord refuse le statut, même simplifié : son message.
+    Refuse(String),
+}
+
 enum Ordre {
     Activite(Option<Value>),
     Quitter,
@@ -31,11 +52,12 @@ pub struct Discord {
 }
 
 impl Discord {
-    pub fn lancer(app_id: String) -> Self {
+    /// `rapport` reçoit chaque changement d'état, depuis le fil de Discord.
+    pub fn lancer(app_id: String, rapport: impl Fn(Etat) + Send + 'static) -> Self {
         let (tx, rx) = mpsc::channel();
         let fil = thread::Builder::new()
             .name("discord".into())
-            .spawn(move || boucle(&app_id, rx))
+            .spawn(move || boucle(&app_id, rx, Rapport { dernier: None, envoyer: Box::new(rapport) }))
             .ok();
         Self { tx, fil }
     }
@@ -45,16 +67,36 @@ impl Discord {
         let _ = self.tx.send(Ordre::Activite(activite));
     }
 
-    /// Efface le statut, puis ferme la connexion.
+    /// Efface le statut, puis ferme la connexion ; attend la fin (à la fermeture de l'appli).
     pub fn arreter(mut self) {
         let _ = self.tx.send(Ordre::Quitter);
         if let Some(fil) = self.fil.take() {
             let _ = fil.join();
         }
     }
+
+    /// Pareil, sans attendre : la fenêtre reste fluide quand on coupe le statut.
+    pub fn lacher(self) {
+        let _ = self.tx.send(Ordre::Quitter);
+    }
 }
 
-fn boucle(app_id: &str, rx: mpsc::Receiver<Ordre>) {
+/// Ne prévient que des changements : Discord fermé, on ne répète pas la même chose toutes les 15 s.
+struct Rapport {
+    dernier: Option<Etat>,
+    envoyer: Box<dyn Fn(Etat) + Send>,
+}
+
+impl Rapport {
+    fn signaler(&mut self, etat: Etat) {
+        if self.dernier.as_ref() != Some(&etat) {
+            (self.envoyer)(etat.clone());
+            self.dernier = Some(etat);
+        }
+    }
+}
+
+fn boucle(app_id: &str, rx: mpsc::Receiver<Ordre>, mut rapport: Rapport) {
     let mut voulue: Option<Value> = None;
     // Ce que Discord affiche d'après nous ; `None` tant qu'on ne lui a rien envoyé.
     let mut montree: Option<Option<Value>> = None;
@@ -91,6 +133,7 @@ fn boucle(app_id: &str, rx: mpsc::Receiver<Ordre>) {
                 && matches!(montree, Some(Some(_)))
             {
                 let _ = lien.activite(None);
+                journal!("statut Discord effacé");
             }
             return;
         }
@@ -101,10 +144,16 @@ fn boucle(app_id: &str, rx: mpsc::Receiver<Ordre>) {
             }
             match Lien::ouvrir(app_id) {
                 Ok(nouveau) => {
+                    journal!("connecté à Discord par {}", nouveau.chemin.display());
+                    rapport.signaler(Etat::Connecte);
                     lien = Some(nouveau);
                     montree = None;
                 }
-                Err(_) => {
+                Err(e) => {
+                    if rapport.dernier != Some(Etat::Absent) {
+                        journal!("Discord introuvable : {e}");
+                    }
+                    rapport.signaler(Etat::Absent);
                     essai = Instant::now() + REESSAI;
                     continue;
                 }
@@ -115,13 +164,17 @@ fn boucle(app_id: &str, rx: mpsc::Receiver<Ordre>) {
             continue;
         }
         let Some(ouvert) = lien.as_mut() else { continue };
-        match ouvert.activite(voulue.as_ref()) {
-            Ok(()) => {
+        match envoyer(ouvert, voulue.as_ref()) {
+            Ok((etat, messages)) => {
                 montree = Some(voulue.clone());
-                envoi = Instant::now();
+                // Un statut refusé puis renvoyé simplifié compte double pour Discord.
+                envoi = Instant::now() + ECART * (messages - 1);
+                rapport.signaler(etat);
             }
             // Discord vient de se fermer ou de redémarrer : on se reconnecte un peu plus tard.
-            Err(_) => {
+            Err(e) => {
+                journal!("connexion à Discord perdue : {e}");
+                rapport.signaler(Etat::Absent);
                 lien = None;
                 montree = None;
                 essai = Instant::now() + Duration::from_secs(2);
@@ -130,22 +183,80 @@ fn boucle(app_id: &str, rx: mpsc::Receiver<Ordre>) {
     }
 }
 
+/// Envoie le statut ; s'il est refusé, réessaie sans les images ni le bouton.
+/// Rend l'état obtenu et le nombre de messages envoyés.
+fn envoyer(lien: &mut Lien, activite: Option<&Value>) -> io::Result<(Etat, u32)> {
+    let Some(activite) = activite else {
+        let _ = lien.activite(None)?;
+        return Ok((Etat::Connecte, 1));
+    };
+    let refus = match lien.activite(Some(activite))? {
+        Ok(()) => {
+            journal!("statut accepté par Discord : {}", resume(activite));
+            return Ok((Etat::Affiche, 1));
+        }
+        Err(refus) => refus,
+    };
+    journal!("Discord refuse le statut « {} » : {refus}", resume(activite));
+    let simple = simplifiee(activite);
+    if simple == *activite {
+        return Ok((Etat::Refuse(refus), 1));
+    }
+    match lien.activite(Some(&simple))? {
+        Ok(()) => {
+            journal!("accepté sans images ni bouton");
+            Ok((Etat::Simplifie(refus), 2))
+        }
+        Err(encore) => {
+            journal!("refusé même sans images ni bouton : {encore}");
+            Ok((Etat::Refuse(refus), 2))
+        }
+    }
+}
+
+/// Le même statut sans ce qui dépend d'adresses externes : images et bouton.
+fn simplifiee(activite: &Value) -> Value {
+    let mut simple = activite.clone();
+    if let Some(objet) = simple.as_object_mut() {
+        objet.remove("assets");
+        objet.remove("buttons");
+    }
+    simple
+}
+
+fn resume(activite: &Value) -> String {
+    let texte = |cle: &str| activite[cle].as_str().unwrap_or("").trim().to_owned();
+    match (texte("details"), texte("state")) {
+        (d, e) if e.is_empty() => d,
+        (d, e) => format!("{d} · {e}"),
+    }
+}
+
 struct Lien {
     flux: UnixStream,
+    chemin: PathBuf,
     nonce: u64,
 }
 
 impl Lien {
     fn ouvrir(app_id: &str) -> io::Result<Self> {
-        let mut erreur = io::Error::new(io::ErrorKind::NotFound, "Discord n'est pas ouvert");
+        let mut erreur = io::Error::new(io::ErrorKind::NotFound, "ni Discord ni Vesktop n'est ouvert (aucun socket discord-ipc)");
         for chemin in sockets() {
-            let Ok(flux) = UnixStream::connect(&chemin) else { continue };
+            let flux = match UnixStream::connect(&chemin) {
+                Ok(flux) => flux,
+                // Un socket resté là après un plantage de Discord : on passe au suivant.
+                Err(e) if chemin.exists() => {
+                    erreur = io::Error::new(e.kind(), format!("{} : {e}", chemin.display()));
+                    continue;
+                }
+                Err(_) => continue,
+            };
             flux.set_read_timeout(Some(Duration::from_secs(3)))?;
             flux.set_write_timeout(Some(Duration::from_secs(3)))?;
-            let mut lien = Lien { flux, nonce: 0 };
+            let mut lien = Lien { flux, chemin, nonce: 0 };
             match lien.saluer(app_id) {
                 Ok(()) => return Ok(lien),
-                Err(e) => erreur = e,
+                Err(e) => erreur = io::Error::new(e.kind(), format!("{} : {e}", lien.chemin.display())),
             }
         }
         Err(erreur)
@@ -157,11 +268,13 @@ impl Lien {
         if code == 1 && reponse["evt"] == "READY" {
             Ok(())
         } else {
-            Err(io::Error::other(format!("Discord refuse la connexion : {reponse}")))
+            // Jamais tout le message : READY contient le compte Discord.
+            Err(io::Error::other(format!("Discord refuse la connexion : {}", message(&reponse))))
         }
     }
 
-    fn activite(&mut self, activite: Option<&Value>) -> io::Result<()> {
+    /// `Ok(Err(message))` : Discord a lu la demande et la refuse.
+    fn activite(&mut self, activite: Option<&Value>) -> io::Result<Result<(), String>> {
         self.nonce += 1;
         let nonce = format!("roque-{}", self.nonce);
         self.ecrire(
@@ -177,12 +290,12 @@ impl Lien {
             let (code, reponse) = self.lire()?;
             match code {
                 1 if reponse["nonce"] == nonce.as_str() => {
-                    if reponse["evt"] == "ERROR" {
-                        eprintln!("roque : Discord refuse le statut : {}", reponse["data"]["message"]);
-                    }
-                    return Ok(());
+                    return Ok(if reponse["evt"] == "ERROR" { Err(message(&reponse)) } else { Ok(()) });
                 }
-                2 => return Err(io::Error::new(io::ErrorKind::ConnectionAborted, "Discord a fermé la connexion")),
+                2 => {
+                    let raison = format!("Discord a fermé la connexion : {}", message(&reponse));
+                    return Err(io::Error::new(io::ErrorKind::ConnectionAborted, raison));
+                }
                 3 => self.ecrire(4, &reponse)?,
                 _ => {}
             }
@@ -209,6 +322,16 @@ impl Lien {
         let mut corps = vec![0; taille];
         self.flux.read_exact(&mut corps)?;
         Ok((code, serde_json::from_slice(&corps).unwrap_or(Value::Null)))
+    }
+}
+
+/// Le message d'erreur de Discord et son code, où qu'il les range.
+fn message(reponse: &Value) -> String {
+    let donnees = if reponse["data"].is_object() { &reponse["data"] } else { reponse };
+    let texte = donnees["message"].as_str().unwrap_or("sans message");
+    match &donnees["code"] {
+        Value::Null => texte.to_owned(),
+        code => format!("{texte} (code {code})"),
     }
 }
 

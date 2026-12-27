@@ -49,6 +49,7 @@
       else if (ctrl && (k === '-' || e.code === 'NumpadSubtract')) envoyer({ t: 'zoom', pas: -0.1 });
       else if (ctrl && (k === '0' || e.code === 'Digit0' || e.code === 'Numpad0')) envoyer({ t: 'zoom', pas: 0 });
       else if (k === 'F11') envoyer({ t: 'plein-ecran' });
+      else if (ctrl && (k === ',' || e.code === 'Comma')) envoyer({ t: 'reglages' });
       else if (e.altKey && k === 'ArrowLeft') history.back();
       else if (e.altKey && k === 'ArrowRight') history.forward();
       else if (k === 'F5' || (ctrl && !e.shiftKey && k.toLowerCase() === 'r')) location.reload();

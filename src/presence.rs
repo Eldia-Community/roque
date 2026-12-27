@@ -52,8 +52,9 @@ pub struct Page {
 pub struct Presence {
     cle: String,
     debut: u64,
-    adversaire: bool,
-    bouton: bool,
+    /// Réglables en direct depuis la fenêtre de réglages.
+    pub adversaire: bool,
+    pub bouton: bool,
 }
 
 impl Presence {
@@ -71,7 +72,6 @@ impl Presence {
 
         let (details, etat) = self.textes(page);
         let mut activite = json!({
-            "type": 0,
             "details": borne(&details),
             "timestamps": { "start": self.debut },
             "assets": { "large_image": ICONE, "large_text": "Chess.com sur Linux" },
@@ -182,6 +182,7 @@ fn borne(texte: &str) -> String {
     texte
 }
 
+/// En secondes, comme le veut le RPC de Discord (le client les convertit lui-même).
 fn maintenant() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }

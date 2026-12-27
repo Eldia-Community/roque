@@ -1,12 +1,12 @@
-//! Réglages facultatifs : `~/.config/roque/config.toml`.
+//! Réglages : `~/.config/roque/config.toml`, aussi modifiables dans l'appli (Ctrl+,).
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{env, fs, path::PathBuf};
 
 /// La fiche « Chess.com » que Discord connaît déjà (appli officielle « Chess: Play & Learn »).
 const APP_DISCORD: &str = "1440130993343168602";
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(default)]
 pub struct Config {
     /// Montrer la partie en cours dans le statut Discord.
@@ -18,6 +18,7 @@ pub struct Config {
     /// Bouton « Regarder la partie » sous le statut.
     pub bouton_partie: bool,
     /// Barre de titre ; par défaut, cachée sous Hyprland, Sway, niri et i3.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub decorations: Option<bool>,
     /// Première page ouverte.
     pub accueil: String,
@@ -40,12 +41,31 @@ impl Default for Config {
 }
 
 pub fn charger() -> Config {
-    let chemin = dossier("XDG_CONFIG_HOME", ".config").join("config.toml");
+    let chemin = fichier_config();
     let Ok(texte) = fs::read_to_string(&chemin) else { return Config::default() };
     toml::from_str(&texte).unwrap_or_else(|e| {
         eprintln!("roque : {} ignoré : {e}", chemin.display());
         Config::default()
     })
+}
+
+/// Après un changement dans la fenêtre de réglages.
+pub fn enregistrer(config: &Config) {
+    let chemin = fichier_config();
+    let Ok(texte) = toml::to_string(config) else { return };
+    if let Some(parent) = chemin.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let _ = fs::write(chemin, format!("# Réglages de Roque, aussi dans l'appli : Ctrl+, ou clic droit\n{texte}"));
+}
+
+fn fichier_config() -> PathBuf {
+    dossier("XDG_CONFIG_HOME", ".config").join("config.toml")
+}
+
+/// Le journal de la dernière session (voir `journal.rs`).
+pub fn journal() -> PathBuf {
+    dossier("XDG_STATE_HOME", ".local/state").join("roque.log")
 }
 
 /// Cookies, cache et stockage de chess.com : la connexion reste ouverte d'une fois sur l'autre.
