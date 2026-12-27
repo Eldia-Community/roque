@@ -5,6 +5,7 @@ mod bloqueur;
 mod config;
 mod discord;
 mod journal;
+mod langue;
 mod presence;
 mod reglages;
 
@@ -147,7 +148,7 @@ fn main() -> wry::Result<()> {
             let _ = proxy.send_event(Evenement::Reglages);
         });
         contextuel.append(&webkit2gtk::ContextMenuItem::new_separator());
-        contextuel.append(&webkit2gtk::ContextMenuItem::from_gaction(&action, reglages::t("Réglages de Roque…", "Roque settings…"), None));
+        contextuel.append(&webkit2gtk::ContextMenuItem::from_gaction(&action, langue::t("Réglages de Roque…", "Roque settings…"), None));
         false
     });
 

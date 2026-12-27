@@ -221,7 +221,7 @@
     } else if (page.mode === 'problemes') {
       const score = texte(premier(document, ['.rating-score-component', '[data-cy="puzzle-rating"]', '.puzzle-rating-component']));
       const n = /\d{3,4}/.exec(score);
-      if (n) page.detail = `Classement ${n[0]}`;
+      if (n) page.detail = n[0];
     } else if (page.mode === 'lecon' || page.mode === 'variante' || page.mode === 'entrainement') {
       page.detail = titreCourt();
     }

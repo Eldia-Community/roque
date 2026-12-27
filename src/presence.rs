@@ -3,7 +3,7 @@
 //! Le script de la page (`roque.js`) n'envoie que des métadonnées : le mode (partie, problèmes,
 //! leçon…), les joueurs, la cadence. Jamais la position ni les coups.
 
-use crate::config::Config;
+use crate::{config::Config, langue::t};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -74,7 +74,7 @@ impl Presence {
         let mut activite = json!({
             "details": borne(&details),
             "timestamps": { "start": self.debut },
-            "assets": { "large_image": ICONE, "large_text": "Chess.com sur Linux" },
+            "assets": { "large_image": ICONE, "large_text": t("Chess.com sur Linux", "Chess.com on Linux") },
             "instance": false,
         });
         if let Some(etat) = etat {
@@ -91,7 +91,7 @@ impl Presence {
         if self.bouton
             && let Some(lien) = lien_partie(page)
         {
-            let titre = if page.finie { "Revoir la partie" } else { "Regarder la partie" };
+            let titre = if page.finie { t("Revoir la partie", "Review the game") } else { t("Regarder la partie", "Watch the game") };
             activite["buttons"] = json!([{ "label": titre, "url": lien }]);
         }
         activite
@@ -102,42 +102,47 @@ impl Presence {
         match page.mode.as_str() {
             "live" | "daily" => {
                 let rythme = page.rythme.as_deref().and_then(rythme);
+                let journee = t("Partie à la journée", "Daily game");
                 let details = match (rythme, &page.cadence) {
-                    (Some("Partie à la journée"), _) => "Partie à la journée".to_owned(),
+                    (Some(r), _) if r == journee => journee.to_owned(),
                     (Some(r), Some(c)) => format!("{r} · {c}"),
                     (Some(r), None) => r.to_owned(),
-                    (None, Some(c)) => format!("Partie · {c}"),
-                    (None, None) if page.mode == "daily" => "Partie à la journée".to_owned(),
-                    (None, None) => "Partie en direct".to_owned(),
+                    (None, Some(c)) => format!("{} · {c}", t("Partie", "Game")),
+                    (None, None) if page.mode == "daily" => journee.to_owned(),
+                    (None, None) => t("Partie en direct", "Live game").to_owned(),
                 };
                 let etat = match (adversaire, page.finie) {
-                    (Some(j), false) => format!("contre {}", j.affiche()),
-                    (Some(j), true) => format!("Partie finie contre {}", j.affiche()),
-                    (None, false) => "En pleine partie".to_owned(),
-                    (None, true) => "Partie finie".to_owned(),
+                    (Some(j), false) => format!("{} {}", t("contre", "vs"), j.affiche()),
+                    (Some(j), true) => format!("{} {}", t("Partie finie contre", "Game over vs"), j.affiche()),
+                    (None, false) => t("En pleine partie", "In a game").to_owned(),
+                    (None, true) => t("Partie finie", "Game over").to_owned(),
                 };
                 (details, Some(etat))
             }
             // Un bot n'est pas une personne : son nom s'affiche toujours.
-            "bot" => ("Contre un bot".to_owned(), page.adversaire.as_ref().map(Joueur::affiche)),
+            "bot" => (t("Contre un bot", "Playing a bot").to_owned(), page.adversaire.as_ref().map(Joueur::affiche)),
             "regarde" => {
                 let etat = match (&page.blancs, &page.noirs) {
                     (Some(b), Some(n)) => Some(format!("{} – {}", b.affiche(), n.affiche())),
                     _ => None,
                 };
-                ("Regarde une partie".to_owned(), etat)
+                (t("Regarde une partie", "Watching a game").to_owned(), etat)
             }
-            "salon" => ("Cherche une partie".to_owned(), page.cadence.clone()),
-            "problemes" => ("Résout des problèmes".to_owned(), page.detail.clone()),
+            "salon" => (t("Cherche une partie", "Looking for a game").to_owned(), page.cadence.clone()),
+            // Le script envoie le classement seul : le mot suit la langue.
+            "problemes" => (
+                t("Résout des problèmes", "Solving puzzles").to_owned(),
+                page.detail.as_ref().map(|c| format!("{} {c}", t("Classement", "Rating"))),
+            ),
             "puzzle-rush" => ("Puzzle Rush".to_owned(), page.detail.clone()),
             "puzzle-battle" => ("Puzzle Battle".to_owned(), page.detail.clone()),
-            "lecon" => ("Prend une leçon".to_owned(), page.detail.clone()),
-            "analyse" => ("Analyse une partie".to_owned(), None),
-            "entrainement" => ("S’entraîne".to_owned(), page.detail.clone()),
-            "variante" => ("Joue une variante".to_owned(), page.detail.clone()),
-            "tournoi" => ("En tournoi".to_owned(), None),
-            "lecture" => ("Lit les actus des échecs".to_owned(), None),
-            _ => ("Sur Chess.com".to_owned(), None),
+            "lecon" => (t("Prend une leçon", "Taking a lesson").to_owned(), page.detail.clone()),
+            "analyse" => (t("Analyse une partie", "Analyzing a game").to_owned(), None),
+            "entrainement" => (t("S’entraîne", "Training").to_owned(), page.detail.clone()),
+            "variante" => (t("Joue une variante", "Playing a variant").to_owned(), page.detail.clone()),
+            "tournoi" => (t("En tournoi", "In a tournament").to_owned(), None),
+            "lecture" => (t("Lit les actus des échecs", "Reading chess news").to_owned(), None),
+            _ => (t("Sur Chess.com", "On Chess.com").to_owned(), None),
         }
     }
 }
@@ -146,9 +151,9 @@ fn rythme(r: &str) -> Option<&'static str> {
     match r {
         "bullet" => Some("Bullet"),
         "blitz" => Some("Blitz"),
-        "rapid" => Some("Rapide"),
-        "classical" => Some("Classique"),
-        "daily" => Some("Partie à la journée"),
+        "rapid" => Some(t("Rapide", "Rapid")),
+        "classical" => Some(t("Classique", "Classical")),
+        "daily" => Some(t("Partie à la journée", "Daily game")),
         _ => None,
     }
 }
