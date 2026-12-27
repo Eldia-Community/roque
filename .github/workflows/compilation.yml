@@ -89,7 +89,8 @@ jobs:
             installer: dnf install -y ./generate-rpm/*.rpm
             son: rpm -q gstreamer1-plugins-good
           - image: opensuse/tumbleweed
-            installer: zypper --non-interactive install --allow-unsigned-rpm ./generate-rpm/*.rpm
+            # l'image Docker règle solver.onlyRequires = true ; une installation de bureau prend les recommandés
+            installer: zypper --non-interactive install --recommends --allow-unsigned-rpm ./generate-rpm/*.rpm
             son: rpm -q gstreamer-plugins-good
     steps:
       - uses: actions/download-artifact@v4
