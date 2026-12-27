@@ -1,5 +1,6 @@
 #!/bin/sh
-# Compile Roque et l'installe pour l'utilisateur courant, sans sudo.
+# Installe Roque pour l'utilisateur courant, sans sudo. Depuis les sources,
+# le script compile d'abord. Depuis l'archive précompilée, il prend ./roque.
 # ./install.sh          installe ou met à jour
 # ./install.sh --retirer désinstalle (la connexion à chess.com reste dans ~/.local/share/roque)
 set -eu
@@ -17,8 +18,13 @@ if [ "${1:-}" = "--retirer" ]; then
   exit 0
 fi
 
-cargo build --release
-install -Dm755 target/release/roque "$bin/roque"
+if [ -f Cargo.toml ]; then
+  cargo build --release
+  binaire=target/release/roque
+else
+  binaire=./roque
+fi
+install -Dm755 "$binaire" "$bin/roque"
 install -Dm644 assets/roque.svg "$icone"
 install -Dm644 assets/io.github.atheon006.Roque.metainfo.xml "$fiche"
 mkdir -p "$(dirname "$lanceur")"
