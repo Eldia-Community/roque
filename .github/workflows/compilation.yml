@@ -50,3 +50,58 @@ jobs:
           name: roque-linux-x86_64
           path: ${{ env.ARCHIVE }}
           if-no-files-found: error
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deb,cargo-generate-rpm
+
+      - name: Paquets .deb et .rpm
+        run: |
+          cargo deb --no-build
+          cargo generate-rpm
+          dpkg-deb --info target/debian/*.deb | grep -E "Package|Version|Depends"
+          ls -lh target/debian/*.deb target/generate-rpm/*.rpm
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roque-paquets
+          path: |
+            target/debian/*.deb
+            target/generate-rpm/*.rpm
+          if-no-files-found: error
+
+  installation:
+    name: Installation sur ${{ matrix.image }}
+    needs: linux
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:12
+            installer: apt-get update && apt-get install -y ./debian/*.deb
+          - image: ubuntu:24.04
+            installer: apt-get update && apt-get install -y ./debian/*.deb
+          - image: fedora:latest
+            installer: dnf install -y ./generate-rpm/*.rpm
+          - image: opensuse/tumbleweed
+            installer: zypper --non-interactive install --allow-unsigned-rpm ./generate-rpm/*.rpm
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: roque-paquets
+
+      - name: Installation du paquet
+        run: ${{ matrix.installer }}
+
+      - name: Bibliothèques et symboles trouvés
+        # Équivaut à « ldd -r » : liste les bibliothèques et signale tout symbole
+        # manquant (un WebKitGTK trop ancien, par exemple), sans lancer l'appli.
+        run: |
+          test -f /usr/share/applications/io.github.atheon006.Roque.desktop
+          test -f /usr/share/icons/hicolor/scalable/apps/io.github.atheon006.Roque.svg
+          LD_TRACE_LOADED_OBJECTS=1 LD_WARN=yes LD_BIND_NOW=yes /usr/bin/roque > liens.txt 2>&1 || true
+          grep -E "webkit|gtk-3" liens.txt
+          if grep -E "not found|undefined symbol" liens.txt; then exit 1; fi
+
