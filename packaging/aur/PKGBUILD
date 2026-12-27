@@ -1,0 +1,46 @@
+# Maintainer: atheon006 <271720845+atheon006@users.noreply.github.com>
+pkgname=roque-git
+_pkgname=roque
+pkgver=r7.01c6e67
+pkgrel=1
+pkgdesc="Native, lightweight Chess.com client for Linux (Rust + WebKitGTK, no Chromium) with Discord Rich Presence"
+arch=('x86_64' 'aarch64')
+url="https://github.com/atheon006/roque"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'glib2' 'cairo' 'gdk-pixbuf2' 'libsoup3' 'dbus' 'gcc-libs' 'glibc')
+makedepends=('cargo' 'git')
+optdepends=('gst-plugins-good: move and game sounds'
+            'gst-plugins-bad: more audio and video formats'
+            'gst-libav: lesson videos')
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+source=("git+https://github.com/atheon006/roque.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$_pkgname"
+  printf "r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+prepare() {
+  cd "$_pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "$_pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release
+}
+
+package() {
+  cd "$_pkgname"
+  install -Dm755 target/release/roque "$pkgdir/usr/bin/roque"
+  install -Dm644 assets/io.github.atheon006.Roque.desktop -t "$pkgdir/usr/share/applications/"
+  install -Dm644 assets/io.github.atheon006.Roque.metainfo.xml -t "$pkgdir/usr/share/metainfo/"
+  install -Dm644 assets/roque.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/io.github.atheon006.Roque.svg"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+  install -Dm644 README.md -t "$pkgdir/usr/share/doc/$pkgname/"
+}

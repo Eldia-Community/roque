@@ -1,0 +1,59 @@
+name: AUR
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  arch:
+    name: Paquet AUR sur Arch Linux
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Outils de construction
+        run: pacman -Syu --noconfirm --needed base-devel git namcap
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compte de construction
+        # makepkg refuse de tourner en root.
+        run: |
+          useradd -m constructeur
+          echo "constructeur ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/constructeur
+          cp -r packaging/aur /tmp/aur
+          chown -R constructeur /tmp/aur
+
+      - name: .SRCINFO à jour
+        run: |
+          cd /tmp/aur
+          sudo -u constructeur makepkg --printsrcinfo | diff - .SRCINFO
+
+      - name: Construction avec makepkg
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          # Construire le code de ce commit, pas celui de GitHub : un dépôt nu
+          # local dont la branche main pointe sur ce commit.
+          git switch -C main
+          git clone -q --bare . /tmp/roque.git
+          chown -R constructeur /tmp/roque.git
+          sed -i 's|git+https://github.com/atheon006/roque.git|git+file:///tmp/roque.git|' /tmp/aur/PKGBUILD
+          cd /tmp/aur
+          sudo -u constructeur makepkg --syncdeps --noconfirm
+
+      - name: namcap, installation et bibliothèques
+        run: |
+          cd /tmp/aur
+          namcap PKGBUILD
+          namcap roque-git-*.pkg.tar.zst
+          pacman -U --noconfirm roque-git-*.pkg.tar.zst
+          test -f /usr/share/applications/io.github.atheon006.Roque.desktop
+          LD_TRACE_LOADED_OBJECTS=1 LD_WARN=yes LD_BIND_NOW=yes /usr/bin/roque > liens.txt 2>&1 || true
+          grep -E "webkit|gtk-3" liens.txt
+          if grep -E "not found|undefined symbol" liens.txt; then exit 1; fi
