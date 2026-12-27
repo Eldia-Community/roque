@@ -3,15 +3,15 @@ pkgname=roque-git
 _pkgname=roque
 pkgver=r7.01c6e67
 pkgrel=1
-pkgdesc="Client natif de Chess.com pour Linux : Rust + WebKitGTK, sans Chromium, avec le statut Discord"
+pkgdesc="Native, lightweight Chess.com client for Linux (Rust + WebKitGTK, no Chromium) with Discord Rich Presence"
 arch=('x86_64' 'aarch64')
 url="https://github.com/atheon006/roque"
 license=('MIT')
 depends=('webkit2gtk-4.1' 'gtk3' 'glib2' 'cairo' 'gdk-pixbuf2' 'libsoup3' 'dbus' 'gcc-libs' 'glibc')
 makedepends=('cargo' 'git')
-optdepends=('gst-plugins-good: sons des coups et des parties'
-            'gst-plugins-bad: autres formats audio et vidéo'
-            'gst-libav: vidéos des leçons')
+optdepends=('gst-plugins-good: move and game sounds'
+            'gst-plugins-bad: more audio and video formats'
+            'gst-libav: lesson videos')
 provides=("$_pkgname")
 conflicts=("$_pkgname")
 source=("git+https://github.com/atheon006/roque.git")
