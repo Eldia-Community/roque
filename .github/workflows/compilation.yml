@@ -81,12 +81,17 @@ jobs:
         include:
           - image: debian:12
             installer: apt-get update && apt-get install -y ./debian/*.deb
+            son: dpkg -s gstreamer1.0-plugins-good
           - image: ubuntu:24.04
             installer: apt-get update && apt-get install -y ./debian/*.deb
+            son: dpkg -s gstreamer1.0-plugins-good
           - image: fedora:latest
             installer: dnf install -y ./generate-rpm/*.rpm
+            son: rpm -q gstreamer1-plugins-good
           - image: opensuse/tumbleweed
-            installer: zypper --non-interactive install --allow-unsigned-rpm ./generate-rpm/*.rpm
+            # l'image Docker règle solver.onlyRequires = true ; une installation de bureau prend les recommandés
+            installer: zypper --non-interactive install --recommends --allow-unsigned-rpm ./generate-rpm/*.rpm
+            son: rpm -q gstreamer-plugins-good
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -94,6 +99,9 @@ jobs:
 
       - name: Installation du paquet
         run: ${{ matrix.installer }}
+
+      - name: Greffons GStreamer installés avec le paquet (son des coups)
+        run: ${{ matrix.son }}
 
       - name: Bibliothèques et symboles trouvés
         # Équivaut à « ldd -r » : liste les bibliothèques et signale tout symbole
