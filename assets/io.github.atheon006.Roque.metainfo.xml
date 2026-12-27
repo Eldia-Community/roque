@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 atheon006 -->
+<component type="desktop-application">
+  <id>io.github.atheon006.Roque</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+
+  <name>Roque</name>
+  <summary>Native Chess.com client for Linux</summary>
+  <summary xml:lang="fr">Client natif de Chess.com pour Linux</summary>
+
+  <developer id="io.github.atheon006">
+    <name>atheon006</name>
+  </developer>
+
+  <description>
+    <p>Roque opens Chess.com in a native window written in Rust. It uses the WebKitGTK engine that your system already ships, with no Chromium and no Electron.</p>
+    <p xml:lang="fr">Roque ouvre Chess.com dans une fenêtre native écrite en Rust. Elle utilise le moteur WebKitGTK déjà présent sur le système, sans Chromium ni Electron.</p>
+    <ul>
+      <li>Fast start and a light app: a single 1.4 MB executable</li>
+      <li xml:lang="fr">Démarrage rapide et appli légère : un seul exécutable de 1,4 Mo</li>
+      <li>Built-in blocker for ads and trackers</li>
+      <li xml:lang="fr">Bloqueur de publicités et de traqueurs intégré</li>
+      <li>Your current game in your Discord status: time control, opponent and clock</li>
+      <li xml:lang="fr">La partie en cours dans le statut Discord : cadence, adversaire et chrono</li>
+      <li>Stays signed in to Chess.com between launches</li>
+      <li xml:lang="fr">La connexion à Chess.com est gardée d’une fois sur l’autre</li>
+      <li>Keyboard shortcuts for zoom, full screen and going back</li>
+      <li xml:lang="fr">Raccourcis pour le zoom, le plein écran et le retour en arrière</li>
+    </ul>
+    <p>Roque is not affiliated with Chess.com.</p>
+    <p xml:lang="fr">Roque n’est pas affiliée à Chess.com.</p>
+  </description>
+
+  <launchable type="desktop-id">io.github.atheon006.Roque.desktop</launchable>
+  <provides>
+    <binary>roque</binary>
+  </provides>
+
+  <url type="homepage">https://github.com/atheon006/roque</url>
+  <url type="bugtracker">https://github.com/atheon006/roque/issues</url>
+  <url type="vcs-browser">https://github.com/atheon006/roque</url>
+
+  <categories>
+    <category>Game</category>
+    <category>BoardGame</category>
+  </categories>
+  <keywords>
+    <keyword>chess</keyword>
+    <keyword>chess.com</keyword>
+    <keyword xml:lang="fr">échecs</keyword>
+  </keywords>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#81b64c</color>
+    <color type="primary" scheme_preference="dark">#302e2b</color>
+  </branding>
+
+  <requires>
+    <internet>always</internet>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">moderate</content_attribute>
+    <content_attribute id="money-purchasing">intense</content_attribute>
+    <content_attribute id="money-advertising">mild</content_attribute>
+  </content_rating>
+
+  <releases>
+    <release version="0.1.0" date="2026-12-27">
+      <description>
+        <p>First release.</p>
+        <p xml:lang="fr">Première version.</p>
+      </description>
+    </release>
+  </releases>
+</component>
