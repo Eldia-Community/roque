@@ -29,6 +29,8 @@ strip = true
 section = "games"
 priority = "optional"
 depends = "$auto"
+# WebKitGTK passe par GStreamer pour le son des coups et les vidéos des leçons.
+recommends = "gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-libav"
 extended-description = """\
 Roque ouvre Chess.com dans une fenêtre native écrite en Rust, avec le moteur \
 WebKitGTK du système, sans Chromium ni Electron. Bloqueur de publicités \
@@ -60,3 +62,12 @@ assets = [
 "libwebkit2gtk-4.1.so.0()(64bit)" = "*"
 "libjavascriptcoregtk-4.1.so.0()(64bit)" = "*"
 "libgtk-3.so.0()(64bit)" = "*"
+
+# Dépendances faibles : chaque distribution ignore les noms qu'elle ne connaît pas.
+[package.metadata.generate-rpm.recommends]
+gstreamer1-plugins-good = "*"     # Fedora
+gstreamer1-plugins-bad-free = "*" # Fedora
+gstreamer1-plugin-libav = "*"     # Fedora
+gstreamer-plugins-good = "*"      # openSUSE
+gstreamer-plugins-bad = "*"       # openSUSE
+gstreamer-plugins-libav = "*"     # openSUSE
