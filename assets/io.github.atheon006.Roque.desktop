@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Chess.com
+GenericName=Échecs en ligne
+Comment=Chess.com en appli native, sans Chromium
+Exec=roque %u
+Icon=io.github.atheon006.Roque
+Terminal=false
+Categories=Game;BoardGame;
+Keywords=chess;échecs;roque;
+StartupWMClass=io.github.atheon006.Roque
+StartupNotify=true
