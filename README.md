@@ -72,7 +72,7 @@ Press <kbd>Ctrl</kbd>+<kbd>,</kbd> or right-click → **Roque settings…**. Eve
 **Nothing shows up on your profile?**
 1. Look at the status line in the settings window. Roque tells you whether Discord isn't running, whether it's connected, or whether Discord refused the status, and why.
 2. In Discord, open *Settings → Activity Privacy* and turn on *Share my activity*.
-3. Every reply from Discord is written to `~/.local/state/roque/roque.log`. Attach that file when you open an issue.
+3. Every reply from Discord is written to `~/.local/state/roque/roque.log`, or `~/.var/app/io.github.atheon006.Roque/.local/state/roque/roque.log` with the Flatpak. Attach that file when you open an issue.
 
 ## Install
 
