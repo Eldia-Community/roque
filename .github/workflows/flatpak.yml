@@ -1,0 +1,29 @@
+name: Flatpak
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flatpak:
+    name: Flatpak (GNOME 51)
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sources Cargo à jour
+        run: python3 packaging/flatpak/generer-sources.py Cargo.lock | diff -q - packaging/flatpak/cargo-sources.json
+
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: roque.flatpak
+          manifest-path: packaging/flatpak/io.github.atheon006.Roque.yml
+          cache-key: flatpak-builder-${{ hashFiles('Cargo.lock') }}

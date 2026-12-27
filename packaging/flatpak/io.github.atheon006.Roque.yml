@@ -1,0 +1,46 @@
+# Flatpak de Roque : tourne sur toutes les distributions, avec le WebKitGTK
+# du runtime GNOME.
+#
+# Construction locale :
+#   flatpak-builder --user --install --install-deps-from=flathub --force-clean \
+#     build packaging/flatpak/io.github.atheon006.Roque.yml
+# Après un changement de Cargo.lock :
+#   python3 packaging/flatpak/generer-sources.py Cargo.lock > packaging/flatpak/cargo-sources.json
+id: io.github.atheon006.Roque
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: roque
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  # Statut Discord : socket de Discord ou de Vesktop, installés en natif ou en Flatpak
+  - --filesystem=xdg-run/discord-ipc-0
+  - --filesystem=xdg-run/app/com.discordapp.Discord:create
+  - --filesystem=xdg-run/.flatpak/dev.vencord.Vesktop:create
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/roque/cargo
+modules:
+  - name: roque
+    buildsystem: simple
+    build-commands:
+      - cargo --offline build --release --locked
+      - install -Dm755 target/release/roque /app/bin/roque
+      - install -Dm644 assets/io.github.atheon006.Roque.desktop -t /app/share/applications/
+      - install -Dm644 assets/io.github.atheon006.Roque.metainfo.xml -t /app/share/metainfo/
+      - install -Dm644 assets/roque.svg /app/share/icons/hicolor/scalable/apps/io.github.atheon006.Roque.svg
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - target
+          - .git
+      - cargo-sources.json
