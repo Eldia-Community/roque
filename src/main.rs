@@ -4,9 +4,14 @@
 mod bloqueur;
 mod config;
 mod discord;
+mod journal;
 mod presence;
+mod reglages;
 
+use discord::Etat;
 use gtk::prelude::*;
+use journal::journal;
+use reglages::{Reglage, Reglages};
 use std::{
     env,
     process::{Command, Stdio},
@@ -19,7 +24,7 @@ use tao::{
     platform::unix::{EventLoopBuilderExtUnix, WindowExtUnix},
     window::{Fullscreen, WindowBuilder},
 };
-use webkit2gtk::{SettingsExt, WebContextExt, WebViewExt};
+use webkit2gtk::{ContextMenuExt, SettingsExt, WebContextExt, WebViewExt};
 use wry::{NewWindowResponse, PermissionKind, PermissionResponse, WebContext, WebViewBuilder, WebViewBuilderExtUnix, WebViewExtUnix};
 
 /// Aussi la classe de la fenêtre pour Hyprland et le nom du fichier .desktop.
@@ -38,14 +43,21 @@ enum Evenement {
     Zoom(f64),
     PleinEcran,
     Titre(String),
+    /// Ouvrir la fenêtre de réglages (Ctrl+, ou clic droit).
+    Reglages,
+    Changer(Reglage),
+    /// Ce que Discord a répondu ; le numéro écarte les messages d'un ancien fil.
+    EtatDiscord(u32, Etat),
     #[cfg(debug_assertions)]
     Script(String),
 }
 
 fn main() -> wry::Result<()> {
-    let config = config::charger();
+    journal::ouvrir();
+    let mut config = config::charger();
+    journal!("Roque {} · statut Discord {}", env!("CARGO_PKG_VERSION"), if config.discord { "activé" } else { "désactivé" });
     let depart = env::args().nth(1).filter(|url| interne(url)).unwrap_or_else(|| config.accueil.clone());
-    let journal = env::var_os("ROQUE_DEBUG").is_some();
+    let debogage = env::var_os("ROQUE_DEBUG").is_some();
     // GTK ouvre la fenêtre avant de la rattacher à l'application : c'est ce nom que voit Wayland.
     gtk::glib::set_prgname(Some(APP_ID));
 
@@ -114,7 +126,7 @@ fn main() -> wry::Result<()> {
             contexte_web.prefetch_dns(hote);
         }
     }
-    if journal && let Some(reglages) = WebViewExt::settings(&moteur) {
+    if debogage && let Some(reglages) = WebViewExt::settings(&moteur) {
         eprintln!("roque : accélération matérielle {:?}", reglages.hardware_acceleration_policy());
     }
     if config.bloquer_pubs {
@@ -126,11 +138,36 @@ fn main() -> wry::Result<()> {
         });
     }
 
+    // Clic droit : les réglages, à côté de ce que WebKit propose déjà.
+    let menu = boucle.create_proxy();
+    moteur.connect_context_menu(move |_, contextuel, _, _| {
+        let action = gtk::gio::SimpleAction::new("roque-reglages", None);
+        let proxy = menu.clone();
+        action.connect_activate(move |_, _| {
+            let _ = proxy.send_event(Evenement::Reglages);
+        });
+        contextuel.append(&webkit2gtk::ContextMenuItem::new_separator());
+        contextuel.append(&webkit2gtk::ContextMenuItem::from_gaction(&action, reglages::t("Réglages de Roque…", "Roque settings…"), None));
+        false
+    });
+
     #[cfg(debug_assertions)]
     console(boucle.create_proxy());
 
-    let mut discord = config.discord.then(|| discord::Discord::lancer(config.discord_app_id.clone()));
+    let etats = boucle.create_proxy();
+    let lancer_discord = move |numero: u32, app_id: String| {
+        let proxy = etats.clone();
+        discord::Discord::lancer(app_id, move |etat| {
+            let _ = proxy.send_event(Evenement::EtatDiscord(numero, etat));
+        })
+    };
+    let mut numero = 0;
+    let mut discord = config.discord.then(|| lancer_discord(numero, config.discord_app_id.clone()));
+    let mut etat_discord = if config.discord { Etat::Recherche } else { Etat::Desactive };
     let mut presence = presence::Presence::new(&config);
+    let mut derniere_page: Option<presence::Page> = None;
+    let mut fenetre_reglages: Option<Reglages> = None;
+    let changements = boucle.create_proxy();
 
     boucle.run(move |evenement, _, flux| {
         *flux = ControlFlow::Wait;
@@ -145,11 +182,69 @@ fn main() -> wry::Result<()> {
                 *flux = ControlFlow::Exit;
             }
             Event::UserEvent(Evenement::Page(page)) => {
-                if journal {
+                if debogage {
                     eprintln!("roque : {page:?}");
                 }
                 if let Some(discord) = &discord {
                     discord.montrer(Some(presence.activite(&page)));
+                }
+                derniere_page = Some(page);
+            }
+            Event::UserEvent(Evenement::Reglages) => {
+                let reglages = fenetre_reglages.get_or_insert_with(|| {
+                    let proxy = changements.clone();
+                    Reglages::new(fenetre.gtk_window(), &config, &config::journal(), move |reglage| {
+                        let _ = proxy.send_event(Evenement::Changer(reglage));
+                    })
+                });
+                reglages.afficher_etat(&etat_discord);
+                reglages.montrer();
+            }
+            Event::UserEvent(Evenement::Changer(reglage)) => {
+                match reglage {
+                    Reglage::Discord(actif) => {
+                        config.discord = actif;
+                        if actif && discord.is_none() {
+                            numero += 1;
+                            let nouveau = lancer_discord(numero, config.discord_app_id.clone());
+                            if let Some(page) = &derniere_page {
+                                nouveau.montrer(Some(presence.activite(page)));
+                            }
+                            discord = Some(nouveau);
+                            etat_discord = Etat::Recherche;
+                        } else if !actif && let Some(ancien) = discord.take() {
+                            ancien.lacher();
+                            etat_discord = Etat::Desactive;
+                        }
+                        journal!("statut Discord {} dans les réglages", if actif { "activé" } else { "désactivé" });
+                    }
+                    Reglage::Adversaire(oui) => {
+                        config.montrer_adversaire = oui;
+                        presence.adversaire = oui;
+                    }
+                    Reglage::Bouton(oui) => {
+                        config.bouton_partie = oui;
+                        presence.bouton = oui;
+                    }
+                    Reglage::Pubs(oui) => config.bloquer_pubs = oui,
+                }
+                // Le statut change tout de suite, sans attendre la page suivante.
+                if matches!(reglage, Reglage::Adversaire(_) | Reglage::Bouton(_))
+                    && let (Some(discord), Some(page)) = (&discord, &derniere_page)
+                {
+                    discord.montrer(Some(presence.activite(page)));
+                }
+                config::enregistrer(&config);
+                if let Some(reglages) = &fenetre_reglages {
+                    reglages.afficher_etat(&etat_discord);
+                }
+            }
+            Event::UserEvent(Evenement::EtatDiscord(de, etat)) => {
+                if de == numero && discord.is_some() {
+                    etat_discord = etat;
+                    if let Some(reglages) = &fenetre_reglages {
+                        reglages.afficher_etat(&etat_discord);
+                    }
                 }
             }
             Event::UserEvent(Evenement::Aller(url)) => {
@@ -184,6 +279,7 @@ fn message(corps: &str) -> Option<Evenement> {
         "page" => serde_json::from_value(valeur).ok().map(Evenement::Page),
         "zoom" => valeur["pas"].as_f64().map(Evenement::Zoom),
         "plein-ecran" => Some(Evenement::PleinEcran),
+        "reglages" => Some(Evenement::Reglages),
         _ => None,
     }
 }
