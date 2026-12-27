@@ -83,7 +83,7 @@ Roque needs **WebKitGTK 4.1**, which every major distro ships, and **GStreamer**
 | Debian 12+, Ubuntu 22.04+, Mint, Pop!_OS | Download the `.deb` from [Releases](https://github.com/atheon006/roque/releases), then:<br>`sudo apt install ./roque_*_amd64.deb` |
 | Fedora, openSUSE | Download the `.rpm` from [Releases](https://github.com/atheon006/roque/releases), then:<br>`sudo dnf install ./roque-*.x86_64.rpm`<br>or `sudo zypper install ./roque-*.x86_64.rpm` |
 | Arch, CachyOS, Manjaro | `cd packaging/aur && makepkg -si` (an AUR package is coming) |
-| Any distro (Flatpak) | Download `roque.flatpak` from [Releases](https://github.com/atheon006/roque/releases), then:<br>`flatpak install --user roque.flatpak` |
+| Any distro (Flatpak) | Download the `.flatpak` from [Releases](https://github.com/atheon006/roque/releases), then:<br>`flatpak install --user roque-*-x86_64.flatpak` |
 | Any distro (no root) | Extract the `roque-*-x86_64-linux.tar.gz` archive, then run `./install.sh`. It installs to `~/.local` |
 
 Then search for **roque** or **chess** in your app launcher. Run `./install.sh --uninstall` to remove a `~/.local` install.
