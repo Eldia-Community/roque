@@ -31,7 +31,7 @@ Puis, dans ce dossier :
 ./install.sh
 ```
 
-L'appli apparaît sous le nom « Chess.com » dans le lanceur d'applications. Pour la retirer : `./install.sh --retirer`.
+L’appli apparaît sous le nom « Roque · Chess.com » dans le lanceur d’applications : tape « roque » ou « chess ». Pour la retirer : `./install.sh --retirer`.
 
 ## Statut Discord
 

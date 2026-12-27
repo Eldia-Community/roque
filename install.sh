@@ -23,4 +23,4 @@ mkdir -p "$(dirname "$lanceur")"
 sed "s|^Exec=roque|Exec=$bin/roque|" assets/io.github.atheon006.Roque.desktop > "$lanceur"
 update-desktop-database "$donnees/applications" 2>/dev/null || true
 gtk-update-icon-cache -q -t "$donnees/icons/hicolor" 2>/dev/null || true
-echo "Roque est installé : cherchez « Chess.com » dans vos applications, ou lancez $bin/roque."
+echo "Roque est installé : cherchez « roque » ou « chess » dans vos applications, ou lancez $bin/roque."
