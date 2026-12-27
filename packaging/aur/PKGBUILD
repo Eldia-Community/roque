@@ -9,6 +9,9 @@ url="https://github.com/atheon006/roque"
 license=('MIT')
 depends=('webkit2gtk-4.1' 'gtk3' 'glib2' 'cairo' 'gdk-pixbuf2' 'libsoup3' 'dbus' 'gcc-libs' 'glibc')
 makedepends=('cargo' 'git')
+optdepends=('gst-plugins-good: sons des coups et des parties'
+            'gst-plugins-bad: autres formats audio et vidéo'
+            'gst-libav: vidéos des leçons')
 provides=("$_pkgname")
 conflicts=("$_pkgname")
 source=("git+https://github.com/atheon006/roque.git")
