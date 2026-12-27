@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Chess.com
+Name=Roque · Chess.com
 GenericName=Échecs en ligne
-Comment=Chess.com en appli native, sans Chromium
+Comment=Client natif de Chess.com pour Linux, sans Chromium
 Exec=roque %u
 Icon=io.github.atheon006.Roque
 Terminal=false
